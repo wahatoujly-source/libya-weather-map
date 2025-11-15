@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>خريطة حرارية لليبيا - درجة الحرارة</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    #map { height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet Heatmap Plugin -->
+  <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+  <script>
+    // 1. إنشاء الخريطة
+    const map = L.map('map').setView([27.0, 17.0], 5); // ليبيا
+
+    // 2. إضافة طبقة خريطة أساسية
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 10,
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // 3. نقاط تمثل مواقع داخل ليبيا (شبكة تقريبية)
+    const gridPoints = [
+      [32.8872, 13.1913], // طرابلس
+      [31.2001, 16.6000], // سرت
+      [32.1006, 20.0818], // اجدابيا
+      [32.7667, 22.6367], // بنغازي
+      [26.5671, 12.9989], // سبها
+      [30.4216, 19.5703], // هون
+      [24.1946, 23.2854], // مرزق
+      [29.1000, 21.9000], // الكفرة
+      [27.0333, 14.4333], // غات
+      [28.5667, 17.5833]  // الجفرة
+    ];
+
+    const heatData = [];
+
+    // 4. دالة لجلب بيانات درجة الحرارة من Open-Meteo
+    async function fetchTemperature(lat, lon) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m&timezone=Africa%2FCairo`;
+      const res = await fetch(url);
+      const data = await res.json();
+      return data.current.temperature_2m;
+    }
+
+    // 5. جلب البيانات لكل نقطة وإضافة للخريطة الحرارية
+    (async () => {
+      for (let i = 0; i < gridPoints.length; i++) {
+        const [lat, lon] = gridPoints[i];
+        try {
+          const temp = await fetchTemperature(lat, lon);
+          // Leaflet.heat يستخدم التنسيق [lat, lon, intensity]
+          heatData.push([lat, lon, temp / 50]); // تقسيم للتناسب (50 درجة هي أقصى حرارة ممكنة)
+        } catch (e) {
+          console.error(`فشل في جلب البيانات للنقطة (${lat}, ${lon})`, e);
+        }
+      }
+
+      // 6. إنشاء طبقة heatmap وإضافتها للخريطة
+      const heat = L.heatLayer(heatData, {
+        radius: 25,
+        blur: 15,
+        maxZoom: 7,
+        gradient: {
+          0.0: '#00f',   // أزرق بارد
+          0.5: '#0f0',   // أخضر متوسط
+          1.0: '#f00'    // أحمر حار
+        }
+      }).addTo(map);
+    })();
+  </script>
+</body>
+</html>
